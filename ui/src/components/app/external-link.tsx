@@ -11,6 +11,7 @@ import { ErrorNotice } from '@/components/app/error-notice';
 import { BackendError, toBackendError } from '@/data/errors';
 import type { ParamountOpenInApp } from '@/data/paramount-api';
 import { useDispatch, useOpeners, useUnsupported } from '@/data/store';
+import { useRouter } from '@/app/router';
 import { cn } from '@/lib/utils';
 
 /** Shows a failure next to the control that caused it; closing the popover clears it. */
@@ -61,6 +62,7 @@ export function OpenWith({ path, warpPath = path, cardKey }: { path?: string; wa
   const { openIn } = useOpeners();
   const dispatch = useDispatch();
   const unsupported = useUnsupported();
+  const { go } = useRouter();
   const [error, setError] = React.useState<BackendError | null>(null);
   const [busy, setBusy] = React.useState(false);
 
@@ -90,6 +92,9 @@ export function OpenWith({ path, warpPath = path, cardKey }: { path?: string; wa
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => go('files', { path })}>
+            Browse in Files
+          </DropdownMenuItem>
           {OPEN_IN.map(({ app, label }) => {
             const reason = cardKey ? unsupported({ type: 'card.open', key: cardKey, app }) : undefined;
             return <DropdownMenuItem key={app} disabled={!!reason || (app === 'warp' && !warpPath)}

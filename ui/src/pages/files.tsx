@@ -1,15 +1,20 @@
 import * as React from 'react';
 import { Screen } from '@/components/app/screen';
 import { FileViewerFeature } from '@/features/files/file-viewer';
+import { useRouter } from '@/app/router';
 
 export function FilesPage() {
+  const { route } = useRouter();
+  const path = route.params.get('path') || null;
   return (
     <Screen fill>
       <div className="flex shrink-0 flex-col">
         <h1 className="text-xl font-semibold tracking-tight">Files</h1>
-        <span className="text-muted-foreground text-xs">Open a folder or file to view and edit</span>
+        <span className="text-muted-foreground text-xs">
+          {path ? path : 'Browse and edit files from the Paramount floor'}
+        </span>
       </div>
-      <FileViewerFeature />
+      <FileViewerFeature initialPath={path} />
     </Screen>
   );
 }
