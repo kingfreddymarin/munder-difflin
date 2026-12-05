@@ -1055,6 +1055,15 @@ const api = {
    *  into onboarding. The process exits, so this promise never resolves. */
   resetAll: (): Promise<void> => ipcRenderer.invoke('app:resetAll'),
 
+  // ─── Account-level token usage (NSC-270) ────────────────────────────────────
+  /** Token usage for every discovered studio account (dc/dcm/dcx/dcxm) across
+   *  today, last 5 h, and last 7 d, plus sign-in state and Codex rate-limit info. */
+  accountUsage: (): Promise<import('../shared/accountUsage').AccountUsageEntry[]> =>
+    ipcRenderer.invoke('account-usage:get'),
+  /** Rename a discovered launcher's display name. */
+  renameLauncher: (id: string, name: string): Promise<{ ok: boolean; name?: string; error?: string }> =>
+    ipcRenderer.invoke('account-usage:rename', id, name),
+
   // ─── Token telemetry (real usage + est. cost from CC transcripts) ──────────
   /** Sum input/output/cache tokens + estimated USD cost for an agent from its
    *  Claude Code transcripts (reconciler/fallback). Returns null for an invalid cwd. */
