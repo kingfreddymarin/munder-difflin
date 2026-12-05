@@ -7,6 +7,9 @@ import { Tile } from '@/components/app/tile';
 import { findBridge } from '@/data/bridge';
 import type { DirEntry } from '@/data/electron-api';
 import { cn } from '@/lib/utils';
+import { useFloor } from '@/data/store';
+export { resolveInitialRoot, splitFilePath } from './file-viewer-utils';
+import { resolveInitialRoot, splitFilePath } from './file-viewer-utils';
 
 marked.setOptions({ breaks: true });
 
@@ -34,9 +37,10 @@ interface BrowserProps {
   onNavigate: (rel: string) => void;
   onOpenFile: (rel: string, name: string) => void;
   selectedFile: string | null;
+  onReveal?: (absPath: string) => void;
 }
 
-function DirBrowser({ root, rel, onNavigate, onOpenFile, selectedFile }: BrowserProps) {
+function DirBrowser({ root, rel, onNavigate, onOpenFile, selectedFile, onReveal }: BrowserProps) {
   const [entries, setEntries] = React.useState<DirEntry[] | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const bridge = findBridge();
@@ -78,6 +82,16 @@ function DirBrowser({ root, rel, onNavigate, onOpenFile, selectedFile }: Browser
             </button>
           </React.Fragment>
         ))}
+        {onReveal && (
+          <button
+            className="hover:text-foreground ml-auto shrink-0"
+            title={`Show in Finder: ${[root, rel].filter(Boolean).join('/')}`}
+            aria-label="Show in Finder"
+            onClick={() => onReveal([root, rel].filter(Boolean).join('/'))}
+          >
+            <FolderOpen className="size-3.5" />
+          </button>
+        )}
       </nav>
 
       {/* listing */}
@@ -278,16 +292,61 @@ function FileEditor({ root, fileRel, fileName, onClose }: EditorProps) {
 
 // ─── Public export ────────────────────────────────────────────────────────────
 
-export function FileViewerFeature() {
+export function FileViewerFeature({ initialPath }: { initialPath?: string | null }) {
   const bridge = findBridge();
-  const [root, setRoot] = React.useState<string | null>(null);
+  const harnessHome = useFloor((s) => s.floorSetup?.harnessHome ?? null);
+
+  // Priority: initialPath (URL param) → harnessHome (async via store)
+  // No localStorage — the floor root is the correct default on every fresh open.
+  const [root, setRootState] = React.useState<string | null>(
+    () => resolveInitialRoot(initialPath ?? null, null),
+  );
   const [dirRel, setDirRel] = React.useState('');
   const [openFile, setOpenFile] = React.useState<{ rel: string; name: string } | null>(null);
+
+  // Fill in harnessHome if no root was resolved at mount time (store loads async).
+  React.useEffect(() => {
+    if (root || !harnessHome) return;
+    setRootState(harnessHome);
+  }, [harnessHome]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Handle initialPath on mount: check with statAbs whether it is a file or a directory.
+  // The parent (FilesPage) uses a React key to remount this component on every navigation,
+  // so this effect runs exactly once per navigation with the correct initialPath.
+  React.useEffect(() => {
+    if (!initialPath) return;
+    const b = findBridge();
+    if (!b?.statAbs) {
+      setRootState(initialPath);
+      return;
+    }
+    let cancelled = false;
+    void b.statAbs(initialPath).then((stat) => {
+      if (cancelled) return;
+      if (stat.exists && stat.isFile) {
+        const { root: fileRoot, name: fileName } = splitFilePath(initialPath);
+        setRootState(fileRoot);
+        setDirRel('');
+        setOpenFile({ rel: fileName, name: fileName });
+      } else {
+        setRootState(initialPath);
+      }
+    }).catch(() => {
+      if (!cancelled) setRootState(initialPath);
+    });
+    return () => { cancelled = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps — runs once per mount (key-based remount per navigation)
+
+  function setRoot(path: string | null) {
+    setRootState(path);
+    setDirRel('');
+    setOpenFile(null);
+  }
 
   async function pickFolder() {
     if (!bridge?.chooseFolder) return;
     const r = await bridge.chooseFolder();
-    if (r.ok) { setRoot(r.path); setDirRel(''); setOpenFile(null); }
+    if (r.ok) setRoot(r.path);
   }
 
   async function pickFile() {
@@ -295,13 +354,14 @@ export function FileViewerFeature() {
     const r = await bridge.attachFiles();
     if (!r.ok || r.files.length === 0) return;
     const f = r.files[0];
-    // derive root as the file's parent directory, rel as the filename
-    const sep = f.path.lastIndexOf('/');
-    const fileRoot = sep >= 0 ? f.path.slice(0, sep) : f.path;
-    const fileName = sep >= 0 ? f.path.slice(sep + 1) : f.path;
-    setRoot(fileRoot);
+    const { root: fileRoot, name: fileName } = splitFilePath(f.path);
+    setRootState(fileRoot);
     setDirRel('');
     setOpenFile({ rel: fileName, name: fileName });
+  }
+
+  function reveal(absPath: string) {
+    bridge?.revealPath?.(absPath);
   }
 
   return (
@@ -340,6 +400,7 @@ export function FileViewerFeature() {
             onNavigate={setDirRel}
             onOpenFile={(rel, name) => setOpenFile({ rel, name })}
             selectedFile={openFile?.rel ?? null}
+            onReveal={bridge?.revealPath ? reveal : undefined}
           />
         )}
       </Tile>
