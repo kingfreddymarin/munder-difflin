@@ -8,6 +8,7 @@ import { useFloor } from '@/data/store';
 import { useRouter } from './router';
 import { NotificationsMenu } from './notifications-menu';
 import { AccountMenu } from './account-menu';
+import { AccountUsageModal } from '@/features/account-usage/account-usage-modal';
 import { YoloBanner } from './yolo-banner';
 import { HookSocketBanner, OrchestratorFailureBanner } from './hook-socket-banner';
 import { SetupGate } from './setup-gate';
@@ -117,6 +118,7 @@ function TopBar({ title, onOpenSearch }: { title: string; onOpenSearch: () => vo
         <kbd className="bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">⌘K</kbd>
       </button>
       <MoreMenu />
+      <AccountUsageModal />
       <ThemeTogglerButton variant="ghost" size="sm" aria-label="Toggle theme" />
       <NotificationsMenu />
       <AccountMenu />

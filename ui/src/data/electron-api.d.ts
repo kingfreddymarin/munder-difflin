@@ -2,12 +2,17 @@ import type { SideAgentAction, SideAgentModelList, SideAgentProvider, SideAgentR
 import type { FloorOverview } from '../../../src/shared/floor-overview';
 import type { HarnessConfig } from '../../../src/preload/index';
 import type { ParamountPreloadAPI } from './paramount-api';
+import type { AccountUsageEntry } from '../../../src/shared/accountUsage';
 
 export type * from './paramount-api';
 
 /** The preload surface Paramount uses. The optional calls exist on the fork's preload but are not in the shared
  *  contract; each caller checks for them and says what it cannot do when one is missing. */
 export type ElectronBridge = ParamountPreloadAPI & {
+  /** Token usage for every discovered studio account across today, last 5 h, and last 7 d, plus sign-in state and Codex rate-limit info. */
+  accountUsage?(): Promise<AccountUsageEntry[]>;
+  /** Rename a discovered launcher's display name. */
+  renameLauncher?(id: string, name: string): Promise<{ ok: boolean; name?: string; error?: string }>;
   sideAgentState?(): Promise<SideAgentState>;
   sideAgentAct?(action: SideAgentAction, provider?: SideAgentProvider): Promise<SideAgentResult>;
   /** Models the provider CLI lists; discovered in main with a timeout, cached for the session. */

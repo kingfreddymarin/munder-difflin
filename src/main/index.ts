@@ -91,7 +91,8 @@ import type { SpawnFailReason } from './analytics';
 import { IntegrationBroker } from './integrationBroker';
 import { accessFor, withAccess } from './accessMatrix';
 import { probePort } from './portProbe';
-import { createAccountProfileStore } from './account-profiles';
+import { createAccountProfileStore, isManagedAccountId, isShellLauncherId } from './account-profiles';
+import { getAccountUsageList } from './account-usage';
 import { signInAccountKey, resolveSignInAccountHome, createSignInMonitor, type SignInAccount, type SignInEngine } from './engine-signin';
 import * as integrations from './integrations';
 import { validateBaseUrl, buildAuthHeaders, resolveUpstreamUrl, secretRefFor, authTypeNeedsSecret, INTEGRATION_TEMPLATES } from '../shared/integrations';
@@ -5180,6 +5181,37 @@ ipcMain.handle('app:resetAll', () => {
   // floor process must return to the picker instead of reopening its wiped home.
   app.relaunch({ args: switchRelaunchArgs(process.argv.slice(1)) });
   app.exit(0);
+});
+
+// ─── IPC: account-level token usage (NSC-270) ────────────────────────────────
+ipcMain.handle('account-usage:get', async () => {
+  const profiles = currentAccountDiscovery().profiles;
+  const emails = await Promise.all(profiles.map(async profile => {
+    if (profile.provider !== 'claude' && profile.provider !== 'codex') return undefined;
+    engineSignIn.status(profile.provider, profile);
+    return engineSignIn.accountEmail(profile.provider, profile);
+  }));
+  const verifiedEmails = new Map(profiles.map((profile, i) => [profile.fingerprint, emails[i]]));
+  const withEmail = currentAccountDiscovery().profiles.map(profile => ({
+    ...profile,
+    email: verifiedEmails.get(profile.fingerprint),
+  }));
+  return getAccountUsageList(withEmail, (engine, account) => engineSignIn.status(engine, account));
+});
+ipcMain.handle('account-usage:rename', (_evt, id: unknown, name: unknown) => {
+  if (typeof id !== 'string' || typeof name !== 'string') {
+    return { ok: false, error: 'Invalid rename request.' };
+  }
+  try {
+    const store = deviceAccountProfiles();
+    if (isManagedAccountId(id)) return { ok: true, name: store.rename(id, name).label };
+    if (isShellLauncherId(id) && launcherDiscovery.current().profiles.some(profile => profile.id === id)) {
+      return { ok: true, name: store.renameShellLauncher(id, name) };
+    }
+    return { ok: false, error: 'Account launcher is unavailable.' };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Could not rename launcher.' };
+  }
 });
 
 // ─── IPC: token telemetry (real usage + est. cost from CC transcripts) ───────
