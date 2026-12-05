@@ -11,7 +11,9 @@ import { stateDot } from '@/components/app/status';
 import { LIVE_REFRESH_MS, useDispatch, useFloor, useLiveRefresh } from '@/data/store';
 import { AskPreview, isOpenAsk } from '@/features/home/ask-preview';
 import { CustomizeHome, resolveTiles, type HomeTileId } from '@/features/home/customize-home';
+import { GatherStatusPanel } from '@/features/home/gather-status-panel';
 import { ObjectivesEditor } from '@/features/home/objectives-editor';
+import type { GatherCtx } from '@/features/home/gather-status';
 import { AGENT_VIEW, agentViewParams, orchestratorOf } from '@/app/agent-view';
 import { useRouter } from '@/app/router';
 import { cn } from '@/lib/utils';
@@ -41,6 +43,7 @@ function Stat({ label, value, decimals = 0, suffix }: { label: string; value: nu
 export function HomePage() {
   const objectives = useFloor((s) => s.objectives);
   const [editingObjectives, setEditingObjectives] = React.useState(false);
+  const [gatherCtx, setGatherCtx] = React.useState<GatherCtx | null>(null);
   const cards = useFloor((s) => s.cards);
   const agents = useFloor((s) => s.agents);
   const chats = useFloor((s) => s.chats);
@@ -92,18 +95,39 @@ export function HomePage() {
                 const owner = agent(o.owner);
                 const [variant, label] = healthBadge[o.health];
                 return (
-                  <button key={o.id} type="button" onClick={() => go('board', { card: own[0]?.key ?? '' })} className="hover:bg-accent flex flex-col gap-2 rounded-lg border p-3 text-left">
-                    <span className="flex items-start gap-2">
-                      {owner && <AgentAvatar agent={owner} size="sm" />}
-                      <span className="flex-1 text-sm font-medium leading-snug">{o.title}</span>
-                      <Badge variant={variant}>{label}</Badge>
-                    </span>
-                    <span className="text-muted-foreground line-clamp-2 text-xs">{o.why}</span>
-                    <span className="flex items-center gap-2">
-                      <Progress value={pct} className="h-1.5 flex-1" />
-                      <span className="text-muted-foreground text-[11px]">{pct}% · {own.length} cards</span>
-                    </span>
-                  </button>
+                  <div key={o.id} className="flex flex-col gap-1">
+                    <button type="button"
+                      onClick={() => go('board', { card: own[0]?.key ?? '' })}
+                      onContextMenu={(e) => { e.preventDefault(); setGatherCtx({ kind: 'objective', id: o.id }); }}
+                      title="Right-click to gather status"
+                      className="hover:bg-accent flex flex-col gap-2 rounded-lg border p-3 text-left">
+                      <span className="flex items-start gap-2">
+                        {owner && <AgentAvatar agent={owner} size="sm" />}
+                        <span className="flex-1 text-sm font-medium leading-snug">{o.title}</span>
+                        <Badge variant={variant}>{label}</Badge>
+                      </span>
+                      <span className="text-muted-foreground line-clamp-2 text-xs">{o.why}</span>
+                      <span className="flex items-center gap-2">
+                        <Progress value={pct} className="h-1.5 flex-1" />
+                        <span className="text-muted-foreground text-[11px]">{pct}% · {own.length} cards</span>
+                      </span>
+                    </button>
+                    {own.length > 0 && (
+                      <div className="flex flex-col gap-0.5 pl-1">
+                        {own.slice(0, 5).map((c) => (
+                          <button key={c.key} type="button"
+                            onClick={(e) => { e.stopPropagation(); go('board', { card: c.key }); }}
+                            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setGatherCtx({ kind: 'card', id: c.key }); }}
+                            title="Right-click to gather status"
+                            className="hover:bg-accent/60 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs">
+                            <span className="font-mono text-muted-foreground">{c.key}</span>
+                            <span className="flex-1 truncate text-muted-foreground">{c.title}</span>
+                            <span className="shrink-0 text-[10px] text-muted-foreground">{c.status}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>}
@@ -210,6 +234,7 @@ export function HomePage() {
       <div className={cn('grid flex-1 grid-cols-1 items-stretch lg:min-h-0 lg:grid-flow-dense lg:auto-rows-[minmax(0,1fr)] lg:grid-cols-3', space)}>
         {tiles.map((t) => tile(t.id, t.size))}
       </div>
+      <GatherStatusPanel ctx={gatherCtx} onClose={() => setGatherCtx(null)} />
     </Screen>
   );
 }
