@@ -3,7 +3,7 @@
 // link in the default browser, and the core refuses anything off its allow-list with an errorId, shown here.
 // OpenWith sends local paths through the desktop core.
 import * as React from 'react';
-import { ExternalLinkIcon, FolderOpenIcon } from 'lucide-react';
+import { ChevronDown, ExternalLinkIcon, FolderOpenIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/animate-ui/components/radix/popover';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/animate-ui/components/radix/dropdown-menu';
 import { Button } from '@/components/animate-ui/components/buttons/button';
@@ -82,26 +82,40 @@ export function OpenWith({ path, warpPath = path, cardKey }: { path?: string; wa
   }
 
   if (!path || !/^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path)) return null;
+
+  // "Browse in Files" is always available; external apps (Warp, VS Code) are secondary.
+  function browseInFiles() {
+    // path is guarded non-null by the early return above; TS can't track it here.
+    go('files', { path: path!, _t: Date.now().toString() });
+  }
+
   return (
     <div className="inline-flex shrink-0 flex-col items-start">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs"
-            disabled={busy || (!cardKey && !openIn)} title={path} aria-label={`Open with: ${path}`}>
-            <FolderOpenIcon aria-hidden className="size-3.5" />Open with
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => go('files', { path })}>
-            Browse in Files
-          </DropdownMenuItem>
-          {OPEN_IN.map(({ app, label }) => {
-            const reason = cardKey ? unsupported({ type: 'card.open', key: cardKey, app }) : undefined;
-            return <DropdownMenuItem key={app} disabled={!!reason || (app === 'warp' && !warpPath)}
-              title={reason ?? undefined} onSelect={() => void open(app)}>{label}</DropdownMenuItem>;
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="flex">
+        <Button type="button" size="sm" variant="outline"
+          className="h-7 shrink-0 gap-1 rounded-r-none px-2 text-xs"
+          title={path} aria-label={`Browse in Files: ${path}`}
+          onClick={browseInFiles}>
+          <FolderOpenIcon aria-hidden className="size-3.5" />Browse in Files
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" variant="outline"
+              className="h-7 shrink-0 rounded-l-none border-l-0 px-1"
+              disabled={busy || (!cardKey && !openIn)}
+              aria-label="Open with external app">
+              <ChevronDown aria-hidden className="size-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {OPEN_IN.map(({ app, label }) => {
+              const reason = cardKey ? unsupported({ type: 'card.open', key: cardKey, app }) : undefined;
+              return <DropdownMenuItem key={app} disabled={!!reason || (app === 'warp' && !warpPath)}
+                title={reason ?? undefined} onSelect={() => void open(app)}>{label}</DropdownMenuItem>;
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {error && <ErrorNotice error={error} className="mt-1 max-w-80" />}
     </div>
   );

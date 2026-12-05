@@ -15,50 +15,68 @@ const js = ts.transpileModule(src('../src/features/files/file-viewer-utils.ts'),
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', js)(mod, mod.exports, require);
 
-const { resolveInitialRoot, FILES_ROOT_KEY } = mod.exports;
+const { resolveInitialRoot, splitFilePath } = mod.exports;
 
 // ── resolveInitialRoot ────────────────────────────────────────────────────────
+// Priority: urlPath → harnessHome → null  (no localStorage)
 
 test('resolveInitialRoot picks urlPath first', () => {
-  assert.equal(resolveInitialRoot('/url/path', '/saved', '/hive'), '/url/path');
+  assert.equal(resolveInitialRoot('/url/path', '/hive'), '/url/path');
 });
 
-test('resolveInitialRoot falls back to savedRoot when no urlPath', () => {
-  assert.equal(resolveInitialRoot(null, '/saved', '/hive'), '/saved');
-  assert.equal(resolveInitialRoot(undefined, '/saved', '/hive'), '/saved');
+test('resolveInitialRoot falls back to harnessHome when no urlPath', () => {
+  assert.equal(resolveInitialRoot(null, '/hive'), '/hive');
+  assert.equal(resolveInitialRoot(undefined, '/hive'), '/hive');
 });
 
-test('resolveInitialRoot falls back to harnessHome when no urlPath or savedRoot', () => {
-  assert.equal(resolveInitialRoot(null, null, '/hive'), '/hive');
-  assert.equal(resolveInitialRoot(null, null, '/Users/x/hive'), '/Users/x/hive');
+test('resolveInitialRoot returns null when both are null', () => {
+  assert.equal(resolveInitialRoot(null, null), null);
+  assert.equal(resolveInitialRoot(undefined, null), null);
 });
 
-test('resolveInitialRoot returns null when nothing is available', () => {
-  assert.equal(resolveInitialRoot(null, null, null), null);
+test('resolveInitialRoot returns urlPath even when harnessHome is set', () => {
+  assert.equal(resolveInitialRoot('/explicit/path', '/hive'), '/explicit/path');
 });
 
-test('resolveInitialRoot does not use harnessHome when savedRoot is present', () => {
-  assert.equal(resolveInitialRoot(null, '/saved', null), '/saved');
+test('resolveInitialRoot passes empty string through (callers must coerce before passing)', () => {
+  // ?? only guards null/undefined, not ''. FilesPage does `get('path') || null`
+  // so empty string never reaches resolveInitialRoot; the function does not second-guess its input.
+  assert.equal(resolveInitialRoot('', '/hive'), '');
 });
 
-test('resolveInitialRoot does not use savedRoot when urlPath is present', () => {
-  assert.equal(resolveInitialRoot('/url', '/saved', '/hive'), '/url');
+// ── splitFilePath ─────────────────────────────────────────────────────────────
+// Used when a file path (not a directory) is navigated to in Files.
+
+test('splitFilePath derives root and name from an absolute unix path', () => {
+  const { root, name } = splitFilePath('/Users/x/hive/agents/jim/handoff.md');
+  assert.equal(root, '/Users/x/hive/agents/jim');
+  assert.equal(name, 'handoff.md');
 });
 
-// ── FILES_ROOT_KEY ────────────────────────────────────────────────────────────
-
-test('FILES_ROOT_KEY is a non-empty string safe for localStorage', () => {
-  assert.equal(typeof FILES_ROOT_KEY, 'string');
-  assert.ok(FILES_ROOT_KEY.length > 0);
-  // No special characters that would cause issues
-  assert.ok(/^[\w.:-]+$/.test(FILES_ROOT_KEY), `key "${FILES_ROOT_KEY}" has unexpected characters`);
+test('splitFilePath returns "/" as root for a root-level file', () => {
+  const { root, name } = splitFilePath('/LICENCE');
+  assert.equal(root, '/');
+  assert.equal(name, 'LICENCE');
 });
 
-// ── external-link.tsx: local path guard ──────────────────────────────────────
+test('splitFilePath returns "/" as root when path has no slash', () => {
+  const { root, name } = splitFilePath('file.txt');
+  assert.equal(root, '/');
+  assert.equal(name, 'file.txt');
+});
 
-test('OpenWith local path guard matches absolute unix paths', () => {
-  // This regex is copied from external-link.tsx — the guard that determines
-  // whether OpenWith (and thus Browse in Files) renders at all.
+test('splitFilePath handles deeply nested paths', () => {
+  const { root, name } = splitFilePath('/a/b/c/d/e.ts');
+  assert.equal(root, '/a/b/c/d');
+  assert.equal(name, 'e.ts');
+});
+
+// ── OpenWith local path guard ─────────────────────────────────────────────────
+// The guard in external-link.tsx that decides whether OpenWith renders at all.
+// This test validates the expected regex behaviour; it must stay in sync with
+// the regex in external-link.tsx.
+
+test('OpenWith local path guard matches absolute unix, Windows and UNC paths', () => {
   const LOCAL_PATH = /^(?:\/|[a-z]:[\\/]|\\\\)/i;
   assert.ok(LOCAL_PATH.test('/Users/x/hive'));
   assert.ok(LOCAL_PATH.test('/hive'));

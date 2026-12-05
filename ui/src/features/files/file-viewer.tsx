@@ -8,8 +8,8 @@ import { findBridge } from '@/data/bridge';
 import type { DirEntry } from '@/data/electron-api';
 import { cn } from '@/lib/utils';
 import { useFloor } from '@/data/store';
-export { FILES_ROOT_KEY, resolveInitialRoot } from './file-viewer-utils';
-import { readSavedRoot, writeSavedRoot, resolveInitialRoot } from './file-viewer-utils';
+export { resolveInitialRoot, splitFilePath } from './file-viewer-utils';
+import { resolveInitialRoot, splitFilePath } from './file-viewer-utils';
 
 marked.setOptions({ breaks: true });
 
@@ -296,30 +296,49 @@ export function FileViewerFeature({ initialPath }: { initialPath?: string | null
   const bridge = findBridge();
   const harnessHome = useFloor((s) => s.floorSetup?.harnessHome ?? null);
 
-  // Priority: initialPath (URL param) → savedRoot (localStorage) → harnessHome (async via store)
+  // Priority: initialPath (URL param) → harnessHome (async via store)
+  // No localStorage — the floor root is the correct default on every fresh open.
   const [root, setRootState] = React.useState<string | null>(
-    () => resolveInitialRoot(initialPath ?? null, readSavedRoot(), null),
+    () => resolveInitialRoot(initialPath ?? null, null),
   );
   const [dirRel, setDirRel] = React.useState('');
   const [openFile, setOpenFile] = React.useState<{ rel: string; name: string } | null>(null);
 
-  // Fill in harnessHome if no root was resolved at mount time.
+  // Fill in harnessHome if no root was resolved at mount time (store loads async).
   React.useEffect(() => {
     if (root || !harnessHome) return;
     setRootState(harnessHome);
   }, [harnessHome]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When the URL param changes (another page navigated here with a path), adopt it immediately.
+  // Handle initialPath on mount: check with statAbs whether it is a file or a directory.
+  // The parent (FilesPage) uses a React key to remount this component on every navigation,
+  // so this effect runs exactly once per navigation with the correct initialPath.
   React.useEffect(() => {
     if (!initialPath) return;
-    setRootState(initialPath);
-    setDirRel('');
-    setOpenFile(null);
-  }, [initialPath]);
+    const b = findBridge();
+    if (!b?.statAbs) {
+      setRootState(initialPath);
+      return;
+    }
+    let cancelled = false;
+    void b.statAbs(initialPath).then((stat) => {
+      if (cancelled) return;
+      if (stat.exists && stat.isFile) {
+        const { root: fileRoot, name: fileName } = splitFilePath(initialPath);
+        setRootState(fileRoot);
+        setDirRel('');
+        setOpenFile({ rel: fileName, name: fileName });
+      } else {
+        setRootState(initialPath);
+      }
+    }).catch(() => {
+      if (!cancelled) setRootState(initialPath);
+    });
+    return () => { cancelled = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps — runs once per mount (key-based remount per navigation)
 
   function setRoot(path: string | null) {
     setRootState(path);
-    writeSavedRoot(path);
     setDirRel('');
     setOpenFile(null);
   }
@@ -335,12 +354,8 @@ export function FileViewerFeature({ initialPath }: { initialPath?: string | null
     const r = await bridge.attachFiles();
     if (!r.ok || r.files.length === 0) return;
     const f = r.files[0];
-    // derive root as the file's parent directory, rel as the filename
-    const sep = f.path.lastIndexOf('/');
-    const fileRoot = sep >= 0 ? f.path.slice(0, sep) : f.path;
-    const fileName = sep >= 0 ? f.path.slice(sep + 1) : f.path;
+    const { root: fileRoot, name: fileName } = splitFilePath(f.path);
     setRootState(fileRoot);
-    writeSavedRoot(fileRoot);
     setDirRel('');
     setOpenFile({ rel: fileName, name: fileName });
   }

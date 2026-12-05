@@ -1,26 +1,23 @@
-/** localStorage key for the last root the user browsed to. */
-export const FILES_ROOT_KEY = 'paramount.files.root';
-
-/** Returns the saved root from localStorage, or null. */
-export function readSavedRoot(): string | null {
-  try { return localStorage.getItem(FILES_ROOT_KEY) || null; } catch { return null; }
-}
-
-export function writeSavedRoot(path: string | null) {
-  try {
-    if (path) localStorage.setItem(FILES_ROOT_KEY, path);
-    else localStorage.removeItem(FILES_ROOT_KEY);
-  } catch {}
-}
-
 /**
  * Resolves the initial Files root from the priority chain:
- *   urlPath (from URL param) → savedRoot (localStorage) → harnessHome → null
+ *   urlPath (from ?path= URL param) → harnessHome (from store) → null
+ *
+ * No localStorage — the floor root is the right default on every fresh open.
  */
 export function resolveInitialRoot(
   urlPath: string | null | undefined,
-  savedRoot: string | null,
   harnessHome: string | null,
 ): string | null {
-  return urlPath ?? savedRoot ?? harnessHome;
+  return urlPath ?? harnessHome;
+}
+
+/**
+ * Splits an absolute path into its parent directory and basename.
+ * Used when navigating to a file path: root = parent dir, name = file.
+ */
+export function splitFilePath(absPath: string): { root: string; name: string } {
+  const sep = absPath.lastIndexOf('/');
+  return sep >= 0
+    ? { root: absPath.slice(0, sep) || '/', name: absPath.slice(sep + 1) }
+    : { root: '/', name: absPath };
 }
