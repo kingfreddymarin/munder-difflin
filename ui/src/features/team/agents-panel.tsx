@@ -4,12 +4,16 @@ import { statusMeta, budgetTone } from '@/components/app/status';
 import { useFloor } from '@/data/store';
 import { cn } from '@/lib/utils';
 import { useAgentActionTargets } from './agent-action-menu';
+import type { FloorProduct } from '@/data/types';
+
+const NO_PRODUCTS: FloorProduct[] = [];
+const NO_PRODUCT_ASSIGNMENTS: Record<string, string> = {};
 
 export function AgentsPanel({ onOpen }: { onOpen: (id: string) => void }) {
   const agents = useFloor((s) => s.agents);
   const yolo = useFloor((s) => s.me.yolo.on);
-  const products = useFloor((s) => s.products ?? []);
-  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const products = useFloor((s) => s.products ?? NO_PRODUCTS);
+  const productAssignments = useFloor((s) => s.productAssignments ?? NO_PRODUCT_ASSIGNMENTS);
   const actionTargets = useAgentActionTargets(agents.map((agent) => agent.id));
   return (
     <div className="flex min-h-0 flex-col gap-1">

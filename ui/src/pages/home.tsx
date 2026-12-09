@@ -18,7 +18,10 @@ import type { GatherCtx } from '@/features/home/gather-status';
 import { AGENT_VIEW, agentViewParams, orchestratorOf } from '@/app/agent-view';
 import { useRouter } from '@/app/router';
 import { cn } from '@/lib/utils';
-import type { ActivityKind, HomeDensity, HomeLayout, TileSize } from '@/data/types';
+import type { ActivityKind, FloorProduct, HomeDensity, HomeLayout, TileSize } from '@/data/types';
+
+const NO_PRODUCTS: FloorProduct[] = [];
+const NO_PRODUCT_ASSIGNMENTS: Record<string, string> = {};
 import { Screen } from '@/components/app/screen';
 
 const healthBadge = { 'on-track': ['success', 'On track'], 'at-risk': ['warning', 'At risk'], blocked: ['danger', 'Blocked'] } as const;
@@ -44,8 +47,8 @@ function Stat({ label, value, decimals = 0, suffix }: { label: string; value: nu
 export function HomePage() {
   const objectives = useFloor((s) => s.objectives);
   const [editingObjectives, setEditingObjectives] = React.useState(false);
-  const products = useFloor((s) => s.products ?? []);
-  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const products = useFloor((s) => s.products ?? NO_PRODUCTS);
+  const productAssignments = useFloor((s) => s.productAssignments ?? NO_PRODUCT_ASSIGNMENTS);
   const [editingProducts, setEditingProducts] = React.useState(false);
   const [gatherCtx, setGatherCtx] = React.useState<GatherCtx | null>(null);
   const cards = useFloor((s) => s.cards);

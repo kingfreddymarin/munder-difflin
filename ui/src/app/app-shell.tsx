@@ -30,6 +30,10 @@ import { FloorSearch } from '@/features/search/floor-search';
 import { isSearchTrigger } from '@/features/search/search-index';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/animate-ui/components/radix/dialog';
 import { ProductsEditor } from '@/features/products/products-editor';
+import type { FloorProduct } from '@/data/types';
+
+const NO_PRODUCTS: FloorProduct[] = [];
+const NO_PRODUCT_ASSIGNMENTS: Record<string, string> = {};
 
 /** Buffer every live agent's output from spawn, as Munder's App does (terminal-pool prewarmTerminals). */
 function usePrewarmTerminals() {
@@ -48,8 +52,8 @@ function SidebarAgents() {
   const { route, go } = useRouter();
   const agents = useFloor((s) => s.agents);
   const terminals = useFloor((s) => s.terminals);
-  const products = useFloor((s) => s.products ?? []);
-  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const products = useFloor((s) => s.products ?? NO_PRODUCTS);
+  const productAssignments = useFloor((s) => s.productAssignments ?? NO_PRODUCT_ASSIGNMENTS);
   const roster = React.useMemo(() => terminalRoster(agents, terminals), [agents, terminals]);
   const actionTargets = useAgentActionTargets(React.useMemo(() => roster.map((r) => r.agent.id), [roster]));
   if (roster.length === 0) return null;
@@ -140,8 +144,8 @@ function MoreMenu() {
   const { go } = useRouter();
   const dispatch = useDispatch();
   const [productsOpen, setProductsOpen] = React.useState(false);
-  const products = useFloor((s) => s.products ?? []);
-  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const products = useFloor((s) => s.products ?? NO_PRODUCTS);
+  const productAssignments = useFloor((s) => s.productAssignments ?? NO_PRODUCT_ASSIGNMENTS);
   const agents = useFloor((s) => s.agents);
   const item = (label: string, detail: string, action: () => void) => (
     <DropdownMenuItem onSelect={action} className="items-start py-2">

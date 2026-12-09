@@ -45,6 +45,7 @@ import { mergeTaskLedger } from '../shared/taskLedger';
 import { expandTilde } from './fs';
 import { resolveGodName } from '../shared/godIdentity';
 import { runHiveTeamCommand, TEAM_COMMAND_SHIM } from './hive-team-command';
+import { productLineForAgent } from './paramount-products';
 
 /** The subset of HarnessConfig the hive consumes for the default-MCP merge.
  *  Kept as a local shape so hive.ts never imports the foundation-owned config
@@ -1710,6 +1711,18 @@ export class HiveManager {
     const slackLine = meta.isGod
       ? 'SLACK REPLIES: When composing a Slack reply (or writing the `result` field of a Slack-origin kanban card), you MUST: (1) directly address what the user asked — never a bare "done"; (2) include the relevant specifics, outcome, and details; (3) format for Slack mrkdwn — open with a short *bold* headline, use bullet points for multiple items, wrap code/paths in `backtick` blocks, keep it concise (no walls of text). When finishing a Slack-origin task, always write a complete, user-facing, well-formatted `result` on the kanban card — the system posts it verbatim to Slack as the done reply.'
       : `SLACK REPLIES: If god dispatches you a task that came from Slack, it will include an exact \`"${hiveNode}" "<helper>" --channel … --thread … --text "…"\` reply command — when you finish, run it VERBATIM to post your result back to that thread yourself. The reply must be SUBSTANTIVE Slack mrkdwn (a short *bold* headline + the actual outcome/specifics/links), NEVER a bare "done".`;
+    // Read product assignment from paramount-preferences.json at spawn time.
+    // Baked once per spawn — agents see their product without an extra read on each turn.
+    const productLine = (() => {
+      const home = this.getHome();
+      if (!home) return '';
+      try {
+        const prefsPath = join(home, 'paramount-preferences.json');
+        if (!existsSync(prefsPath)) return '';
+        const prefs = JSON.parse(readFileSync(prefsPath, 'utf8')) as Record<string, unknown>;
+        return productLineForAgent(meta.id, prefs);
+      } catch { return ''; }
+    })();
     return [
       `You are "${meta.name}" (${meta.id}), an autonomous agent in a collaborating hive of Claude agents.`,
       `Your private workspace is ${dir}. The shared hive is ${root}. Full protocol: ${inRoot('PROTOCOL.md')}.`,
@@ -1730,6 +1743,7 @@ export class HiveManager {
       runtimeLine,
       slackLine,
       ctxLine,
+      productLine,
       responseStyleBrief ? `RESPONSE STYLE: ${responseStyleBrief}` : '',
       meta.provider === 'claude' && claudeOutputStyle && claudeOutputStyle !== 'off' ? `CLAUDE OUTPUT STYLE: ${claudeOutputStyle}. Follow this response mode when writing to the human.` : '',
       `Env vars available to you: AGENT_ID, AGENT_NAME, HIVE_ROOT, AGENT_DIR.`

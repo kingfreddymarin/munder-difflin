@@ -29,6 +29,24 @@ function readAssignments(raw: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
+/** Pure helper: derive the PRODUCT context line an agent should see at spawn.
+ *  Returns '' when unassigned or when the preference structure is absent/malformed. */
+export function productLineForAgent(agentId: string, prefs: Record<string, unknown>): string {
+  const products = prefs.products;
+  if (!products || typeof products !== 'object' || Array.isArray(products)) return '';
+  const p = products as Record<string, unknown>;
+  const assignments = p.assignments;
+  const items = p.items;
+  if (!assignments || typeof assignments !== 'object' || !Array.isArray(items)) return '';
+  const assignedId = (assignments as Record<string, string>)[agentId];
+  if (!assignedId) return '';
+  const found = items.find((it: unknown) => it && typeof it === 'object' && (it as Record<string, unknown>).id === assignedId) as Record<string, unknown> | undefined;
+  if (!found || typeof found.name !== 'string' || !found.name) return '';
+  const repo = typeof found.repo === 'string' && found.repo ? ` (${found.repo})` : '';
+  const desc = typeof found.description === 'string' && found.description ? ` — ${found.description}` : '';
+  return `PRODUCT: ${found.name}${repo}${desc}`;
+}
+
 export function dispatchProducts(command: ParamountProductsCommand, deps: ProductsDeps, fail: Fail, markWrite: () => void): ParamountResult | null {
   const current = deps.productsPreference();
   switch (command.type) {

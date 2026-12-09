@@ -17,7 +17,7 @@ function transpile(srcPath) {
   return mod.exports;
 }
 
-const { dispatchProducts } = transpile(path.join(__dirname, '../src/main/paramount-products.ts'));
+const { dispatchProducts, productLineForAgent } = transpile(path.join(__dirname, '../src/main/paramount-products.ts'));
 
 function makeDeps(initial = {}) {
   let stored = { items: initial.items ?? [], assignments: initial.assignments ?? {} };
@@ -98,4 +98,49 @@ function resetMark() { mark.called = false; }
   assert.ok(r && r.code === 'NOT_FOUND', 'unknown product should fail');
 }
 
-console.log('paramount-products.test: 8/8 passed');
+// ── productLineForAgent tests ──────────────────────────────────────────────
+{
+  // ── 9. returns empty string when agent is unassigned ──────────────────────
+  {
+    const r = productLineForAgent('ag-x', { products: { items: [{ id: 'prd-1', name: 'App' }], assignments: {} } });
+    assert.equal(r, '', 'unassigned agent should produce empty string');
+  }
+
+  // ── 10. returns PRODUCT line with name only ────────────────────────────────
+  {
+    const r = productLineForAgent('ag-1', { products: { items: [{ id: 'prd-1', name: 'App' }], assignments: { 'ag-1': 'prd-1' } } });
+    assert.equal(r, 'PRODUCT: App', 'name only');
+  }
+
+  // ── 11. includes repo and description ─────────────────────────────────────
+  {
+    const r = productLineForAgent('ag-1', {
+      products: {
+        items: [{ id: 'prd-1', name: 'App', repo: 'my-repo', description: 'The main app' }],
+        assignments: { 'ag-1': 'prd-1' },
+      },
+    });
+    assert.equal(r, 'PRODUCT: App (my-repo) — The main app');
+  }
+
+  // ── 12. omits empty repo/description ──────────────────────────────────────
+  {
+    const r = productLineForAgent('ag-1', {
+      products: {
+        items: [{ id: 'prd-1', name: 'App', repo: '', description: '' }],
+        assignments: { 'ag-1': 'prd-1' },
+      },
+    });
+    assert.equal(r, 'PRODUCT: App', 'empty repo/desc should be omitted');
+  }
+
+  // ── 13. returns empty string when prefs has no products key ───────────────
+  {
+    const r = productLineForAgent('ag-1', {});
+    assert.equal(r, '', 'no products key should produce empty string');
+  }
+
+  console.log('productLineForAgent tests: 5/5 passed');
+}
+
+console.log('paramount-products.test: 8/8 + productLineForAgent: 5/5 — all 13 passed');
