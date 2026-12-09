@@ -28,6 +28,8 @@ import { useFloorViewMode } from './floor-view-mode';
 import { AgentActionMenuProvider, useAgentActionTargets } from '@/features/team/agent-action-menu';
 import { FloorSearch } from '@/features/search/floor-search';
 import { isSearchTrigger } from '@/features/search/search-index';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/animate-ui/components/radix/dialog';
+import { ProductsEditor } from '@/features/products/products-editor';
 
 /** Buffer every live agent's output from spawn, as Munder's App does (terminal-pool prewarmTerminals). */
 function usePrewarmTerminals() {
@@ -46,6 +48,8 @@ function SidebarAgents() {
   const { route, go } = useRouter();
   const agents = useFloor((s) => s.agents);
   const terminals = useFloor((s) => s.terminals);
+  const products = useFloor((s) => s.products ?? []);
+  const productAssignments = useFloor((s) => s.productAssignments ?? {});
   const roster = React.useMemo(() => terminalRoster(agents, terminals), [agents, terminals]);
   const actionTargets = useAgentActionTargets(React.useMemo(() => roster.map((r) => r.agent.id), [roster]));
   if (roster.length === 0) return null;
@@ -57,6 +61,7 @@ function SidebarAgents() {
         <SidebarMenu>
           {roster.map(({ agent, live }) => {
             const colour = live ? agentStatusColour(agent) : null;
+            const productName = products.find((p) => p.id === productAssignments[agent.id])?.name;
             return (
               <SidebarMenuItem key={agent.id}>
                 <SidebarMenuButton
@@ -66,7 +71,10 @@ function SidebarAgents() {
                   {...actionTargets[agent.id]}
                 >
                   <AgentAvatar agent={agent} size="sm" tooltip={false} />
-                  <span className={cn('truncate', !live && 'text-muted-foreground')}>{agent.name}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className={cn('truncate', !live && 'text-muted-foreground')}>{agent.name}</span>
+                    {productName && <span className="text-muted-foreground truncate text-[10px] leading-tight">{productName}</span>}
+                  </span>
                   <span
                     aria-label={colour ? agent.status : 'not running'}
                     className={cn('ml-auto size-1.5 shrink-0 rounded-full',
@@ -131,6 +139,10 @@ function MoreMenu() {
   const views = useFloorViewMode();
   const { go } = useRouter();
   const dispatch = useDispatch();
+  const [productsOpen, setProductsOpen] = React.useState(false);
+  const products = useFloor((s) => s.products ?? []);
+  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const agents = useFloor((s) => s.agents);
   const item = (label: string, detail: string, action: () => void) => (
     <DropdownMenuItem onSelect={action} className="items-start py-2">
       <span className="flex min-w-0 flex-col gap-0.5">
@@ -140,26 +152,37 @@ function MoreMenu() {
     </DropdownMenuItem>
   );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label="More app actions" title="More app actions"><MoreHorizontal aria-hidden="true" /><span>More</span></Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={8} className="w-[min(18rem,calc(100vw-1rem))]">
-        <DropdownMenuLabel>More actions</DropdownMenuLabel>
-        {views?.enabled && item('Floor views', 'See the open Paramount floors in this window', () => views.setVisible(true))}
-        {item('Open another floor…', 'Choose a recent floor or folder', () => { void dispatch({ type: 'floor.picker', open: true }); })}
-        <DropdownMenuSeparator />
-        {item('Agents & temps', 'Hire, import, configure and manage agents', () => go('team'))}
-        {item('Automations', 'Schedules, triggers and team activity', () => go('team', { panel: 'automations' }))}
-        {item('Team configuration', 'Orchestrator, teams and temp-worker defaults', () => go('settings', { tab: 'team' }))}
-        {item('Engines & models', 'Provider and model settings', () => go('settings', { tab: 'providers' }))}
-        {item('Terminal', 'Live agent sessions', () => go('terminal'))}
-        <DropdownMenuSeparator />
-        {item('Connections', 'Integrations available to this floor', () => go('settings', { tab: 'connections' }))}
-        {item('Settings', 'Floor, account and app preferences', () => go('settings'))}
-        {item('Diagnostics', 'Service checks, event log and support bundle', () => go('health'))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" aria-label="More app actions" title="More app actions"><MoreHorizontal aria-hidden="true" /><span>More</span></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" collisionPadding={8} className="w-[min(18rem,calc(100vw-1rem))]">
+          <DropdownMenuLabel>More actions</DropdownMenuLabel>
+          {views?.enabled && item('Floor views', 'See the open Paramount floors in this window', () => views.setVisible(true))}
+          {item('Open another floor…', 'Choose a recent floor or folder', () => { void dispatch({ type: 'floor.picker', open: true }); })}
+          <DropdownMenuSeparator />
+          {item('Agents & temps', 'Hire, import, configure and manage agents', () => go('team'))}
+          {item('Products', 'Define floor products and assign agents', () => setProductsOpen(true))}
+          {item('Automations', 'Schedules, triggers and team activity', () => go('team', { panel: 'automations' }))}
+          {item('Team configuration', 'Orchestrator, teams and temp-worker defaults', () => go('settings', { tab: 'team' }))}
+          {item('Engines & models', 'Provider and model settings', () => go('settings', { tab: 'providers' }))}
+          {item('Terminal', 'Live agent sessions', () => go('terminal'))}
+          <DropdownMenuSeparator />
+          {item('Connections', 'Integrations available to this floor', () => go('settings', { tab: 'connections' }))}
+          {item('Settings', 'Floor, account and app preferences', () => go('settings'))}
+          {item('Diagnostics', 'Service checks, event log and support bundle', () => go('health'))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={productsOpen} onOpenChange={setProductsOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Products</DialogTitle>
+          </DialogHeader>
+          <ProductsEditor products={products} agents={agents} assignments={productAssignments} onDone={() => setProductsOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

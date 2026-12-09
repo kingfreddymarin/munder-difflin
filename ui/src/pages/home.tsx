@@ -13,6 +13,7 @@ import { AskPreview, isOpenAsk } from '@/features/home/ask-preview';
 import { CustomizeHome, resolveTiles, type HomeTileId } from '@/features/home/customize-home';
 import { GatherStatusPanel } from '@/features/home/gather-status-panel';
 import { ObjectivesEditor } from '@/features/home/objectives-editor';
+import { ProductsEditor } from '@/features/products/products-editor';
 import type { GatherCtx } from '@/features/home/gather-status';
 import { AGENT_VIEW, agentViewParams, orchestratorOf } from '@/app/agent-view';
 import { useRouter } from '@/app/router';
@@ -43,6 +44,9 @@ function Stat({ label, value, decimals = 0, suffix }: { label: string; value: nu
 export function HomePage() {
   const objectives = useFloor((s) => s.objectives);
   const [editingObjectives, setEditingObjectives] = React.useState(false);
+  const products = useFloor((s) => s.products ?? []);
+  const productAssignments = useFloor((s) => s.productAssignments ?? {});
+  const [editingProducts, setEditingProducts] = React.useState(false);
   const [gatherCtx, setGatherCtx] = React.useState<GatherCtx | null>(null);
   const cards = useFloor((s) => s.cards);
   const agents = useFloor((s) => s.agents);
@@ -203,6 +207,38 @@ export function HomePage() {
             </div>
           </Tile>
         );
+      case 'products': {
+        const unassigned = agents.filter((a) => !productAssignments[a.id]);
+        return (
+          <Tile key={id} title="Products in progress" hint={products.length ? undefined : 'none defined'} className={cls} scrollLabel="Products in progress"
+            actions={!editingProducts && <Button size="sm" variant="ghost" onClick={() => setEditingProducts(true)}>{products.length ? 'Edit' : 'Define products'}</Button>}>
+            {editingProducts ? <ProductsEditor products={products} agents={agents} assignments={productAssignments} onDone={() => setEditingProducts(false)} /> : <div className="flex shrink-0 flex-col gap-2">
+              {products.length === 0 && <span className="text-muted-foreground text-sm">No products defined for this floor yet.</span>}
+              {products.map((p) => {
+                const members = agents.filter((a) => productAssignments[a.id] === p.id);
+                return (
+                  <div key={p.id} className="flex flex-col gap-1 rounded-lg border p-2.5">
+                    <span className="text-sm font-medium">{p.name}</span>
+                    {p.repo && <span className="text-muted-foreground text-[11px]">{p.repo}</span>}
+                    <div className="flex flex-wrap gap-1">
+                      {members.map((a) => <AgentAvatar key={a.id} agent={a} size="sm" />)}
+                      {members.length === 0 && <span className="text-muted-foreground text-xs">No agents assigned</span>}
+                    </div>
+                  </div>
+                );
+              })}
+              {unassigned.length > 0 && (
+                <div className="flex flex-col gap-1 rounded-lg border p-2.5">
+                  <span className="text-muted-foreground text-xs">Unassigned</span>
+                  <div className="flex flex-wrap gap-1">
+                    {unassigned.map((a) => <AgentAvatar key={a.id} agent={a} size="sm" />)}
+                  </div>
+                </div>
+              )}
+            </div>}
+          </Tile>
+        );
+      }
     }
   };
 
