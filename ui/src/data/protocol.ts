@@ -3,6 +3,7 @@ import type { CouncilLauncherPick } from './paramount-api';
 // the core validates them, appends events to the hive log, and pushes the events back.
 import type { ParamountBoardCommand, ParamountArtifactMap, ParamountAgentDiscovery, ParamountAgentImport, ParamountAgentSource, ParamountDiagnostics, ParamountDiagnosticsSave, ParamountOpenInApp, ParamountHirePlan, ParamountOrganization, ParamountTeamCommand, ParamountTeamModels, ParamountTeamResult, ParamountFloorRules, ParamountRuleCheck } from './paramount-api';
 import type { ObjectiveInput } from './objectives';
+import type { ProductInput } from './products';
 import type { Access, Agent, AskMode, CardStatus, ChatView, HomeLayout, IterationSettings, Snapshot, YoloSettings } from './types';
 export type Command =
   | { type: 'chat.send'; chatId: string; text: string }
@@ -44,6 +45,9 @@ export type Command =
   | { type: 'ask.dismiss'; messageId: string }
   | { type: 'home.layout'; layout: HomeLayout }
   | { type: 'home.objectives'; objectives: ObjectiveInput[] }
+  | { type: 'products.set'; product: ProductInput }
+  | { type: 'products.delete'; productId: string }
+  | { type: 'products.assign'; assignments: Record<string, string | null> }
   | ({ type: 'chats.view' } & ChatView)
   | ParamountBoardCommand;
 

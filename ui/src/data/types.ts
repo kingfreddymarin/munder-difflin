@@ -265,6 +265,14 @@ export interface AuditEntry {
   contextFor: string[];
 }
 
+export interface FloorProduct {
+  id: string;
+  name: string;
+  color?: string;
+  repo?: string;
+  description?: string;
+}
+
 export interface Objective {
   id: string;
   title: string;
@@ -335,6 +343,8 @@ export interface Snapshot {
   /** Providers whose automatic login reminders are silenced ("Don't ask again"). Absent = none muted. */
   mutedSignInReminders?: string[];
   objectives: Objective[];
+  products?: FloorProduct[];
+  productAssignments?: Record<string, string>;
   wins: Win[];
   me: Account;
   agents: Agent[];

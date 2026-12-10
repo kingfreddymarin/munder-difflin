@@ -71,6 +71,23 @@ export function applyEvent(s: Snapshot, ev: FloorEvent): Snapshot {
       const { type: _type, ...view } = c;
       return { ...s, chatView: { ...s.chatView, ...view } };
     }
+    case 'products.set': {
+      const existing = s.products ?? [];
+      const updated = existing.some((p) => p.id === c.product.id)
+        ? existing.map((p) => p.id === c.product.id ? { ...p, ...c.product } : p)
+        : [...existing, { ...c.product }];
+      return { ...s, products: updated };
+    }
+    case 'products.delete':
+      return { ...s, products: (s.products ?? []).filter((p) => p.id !== c.productId) };
+    case 'products.assign': {
+      const current = { ...(s.productAssignments ?? {}) };
+      for (const [agentId, productId] of Object.entries(c.assignments)) {
+        if (productId === null) delete current[agentId];
+        else current[agentId] = productId;
+      }
+      return { ...s, productAssignments: current };
+    }
     case 'notification.act': {
       const n = s.notifications.find((x) => x.id === c.notificationId);
       if (!n) return s;

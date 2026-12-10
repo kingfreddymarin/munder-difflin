@@ -3,6 +3,7 @@
 import { engineSignIns, externalTools, mutedSignInProviders, selectedSignInProviders, setupDismissedFor } from './external-tools';
 import { floorChoiceOf } from './floor-choice';
 import { objectivesOf } from './objectives';
+import { productsOf, productAssignmentsOf } from './products';
 import { findBridge, requireBridge } from './bridge';
 import type { ParamountAgentDiscovery, ParamountArtifactMap, ParamountAgentImport, ParamountCommand, ParamountDiagnostics, ParamountDiagnosticsSave, ParamountHirePlan, ParamountRawSnapshot, ParamountResult, ParamountTeamCommand, ParamountTeamModels, ParamountTeamResult, ParamountRulesCommand, ParamountRulesResult } from './electron-api';
 import { BackendError, checkOk, isFailure, toBackendError } from './errors';
@@ -331,7 +332,7 @@ export function createElectronProvider(): ElectronProvider {
         usageReported: false,
         archivedAgents: array(native.archivedAgents).map((agent) => ({ id: string(agent.id), name: string(agent.name, string(agent.id)) })),
         settings: Object.fromEntries(['codexRemoteControl', 'codexExecutionPolicy', 'defaultModel', 'godProvider', 'orchestratorMaySpawn', 'semanticMemory', 'embeddingModel', 'reflectEnabled', 'maxTurns', 'costCapTokens', 'costCapUsd', 'agentTokenCaps', 'circuitBreaker', 'providerBaseUrls', 'providerDefaultModels', 'responseStyleBrief', 'claudeOutputStyle', 'ticketKeyPrefix'].filter((key) => key in config).map((key) => [key, config[key]])),
-        floorSetup: floorSetupOf(native.floorSetup), ...(hookSocketOf(native.hookSocket) ? { hookSocket: hookSocketOf(native.hookSocket) } : {}), ...(orchestratorFailureOf(native.orchestratorFailure) ? { orchestratorFailure: orchestratorFailureOf(native.orchestratorFailure) } : {}), ...(typeof native.testLabel === 'string' && native.testLabel ? { testLabel: native.testLabel } : {}), prerequisites, setupDismissed: setupDismissedFor(object(preferences.setup), prerequisites), ...(mutedProviders.size ? { mutedSignInReminders: [...mutedProviders] } : {}), objectives: objectivesOf(preferences.objectives), wins: [],
+        floorSetup: floorSetupOf(native.floorSetup), ...(hookSocketOf(native.hookSocket) ? { hookSocket: hookSocketOf(native.hookSocket) } : {}), ...(orchestratorFailureOf(native.orchestratorFailure) ? { orchestratorFailure: orchestratorFailureOf(native.orchestratorFailure) } : {}), ...(typeof native.testLabel === 'string' && native.testLabel ? { testLabel: native.testLabel } : {}), prerequisites, setupDismissed: setupDismissedFor(object(preferences.setup), prerequisites), ...(mutedProviders.size ? { mutedSignInReminders: [...mutedProviders] } : {}), objectives: objectivesOf(preferences.objectives), products: productsOf(preferences.products), productAssignments: productAssignmentsOf(preferences.products), wins: [],
         me: { name: string(profile.name), email: '', workEmail: string(profile.workEmail), timezone: string(profile.timezone, Intl.DateTimeFormat().resolvedOptions().timeZone),
           connections: array(native.integrations).map((item) => ({ id: string(item.id), name: string(item.label, string(item.id)), detail: string(item.kind), connected: item.enabled === true,
             kind: string(item.kind), baseUrl: string(item.baseUrl), authType: string(item.authType), hasSecret: item.hasSecret === true })),

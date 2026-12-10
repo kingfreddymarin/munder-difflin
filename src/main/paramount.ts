@@ -7,6 +7,7 @@ import type { HarnessConfig, ScheduledMission } from './config';
 import type { ParamountAgentDiscovery, ParamountAgentImport, ParamountAgentSource, ParamountDiagnostics, ParamountDiagnosticsSave, ParamountErrorCode, ParamountEvent, ParamountResult, ParamountCommand, ParamountPrereqReport, ParamountSourceWarning } from '../preload/paramount';
 import { createSpan, type Span } from './paramountObservability';
 import { dispatchHomeChats, type HomeChatsDeps } from './paramount-home-chats';
+import { dispatchProducts, type ProductsDeps, PRODUCTS_COMMANDS, type ParamountProductsCommand } from './paramount-products';
 import type { ParamountHomeChatsCommand } from '../preload/paramount';
 import { normalizeWeekly } from '../shared/weeklySchedule';
 import { AGENT_SOURCES, discoverAgents, findAgents, toHireManifest, type AgentSourceRoots } from './agentSources';
@@ -33,7 +34,8 @@ export interface ParamountDeps extends Partial<Pick<HomeChatsDeps, 'send' | 'mes
   setAgentTokenCap(id: string, cap: number): void;
   setNotifications(on: boolean): void;
   saveSettings?(patch: Partial<HarnessConfig>): void;
-  savePreference(key: 'profile' | 'setup' | 'home' | 'chats' | 'objectives' | 'signInReminders', value: Record<string, unknown>): void;
+  savePreference(key: 'profile' | 'setup' | 'home' | 'chats' | 'objectives' | 'signInReminders' | 'products', value: Record<string, unknown>): void;
+  productsPreference(): Record<string, unknown>;
   /** First-run floor setup (`setup.complete`); absent means unsupported. */
   floorSetup?: FloorSetupDeps;
   /** NSC-255 floor rules (`rules.*`); absent means unsupported. */
@@ -465,6 +467,7 @@ export function dispatchParamount(command: unknown, deps: ParamountDeps, span: S
         break;
       }
       case 'ask.reply': case 'ask.dismiss': case 'home.layout': case 'home.objectives': case 'chats.view': { const r = dispatchHomeChats(command as unknown as ParamountHomeChatsCommand, deps, fail, () => { writeAttempted = true; }); if (r) return r; break; }
+      case 'products.set': case 'products.delete': case 'products.assign': { const r = dispatchProducts(command as unknown as ParamountProductsCommand, deps as unknown as ProductsDeps, fail, () => { writeAttempted = true; }); if (r) return r; break; }
       case 'shell.openExternal': case 'shell.openIn': return runShellCommand(command, deps.shell, span.cid, fail);
       case 'layout.panels':
         return fail('UNSUPPORTED', 'Team panel layout is a renderer-local preference');

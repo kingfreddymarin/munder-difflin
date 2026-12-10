@@ -3829,7 +3829,7 @@ function paramountPreferences(): Record<string, unknown> {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Paramount preferences are corrupt');
   return parsed as Record<string, unknown>;
 }
-function saveParamountPreference(key: 'profile' | 'setup' | 'home' | 'chats' | 'objectives' | 'board' | 'signInReminders', value: Record<string, unknown>): void {
+function saveParamountPreference(key: 'profile' | 'setup' | 'home' | 'chats' | 'objectives' | 'board' | 'signInReminders' | 'products', value: Record<string, unknown>): void {
   const root = hive.root();
   if (!root) throw new Error('hive disabled (no harnessHome)');
   hive.ensureHive();
@@ -4720,6 +4720,7 @@ ipcMain.handle('paramount:dispatch', (evt, command: unknown) => traced('paramoun
     askOrchestrator: (agentId, subject, body) => { hive.send({ to: agentId, act: 'request', subject, body, requires_reply: false }, 'human'); },
   },
   savePreference: saveParamountPreference,
+  productsPreference: () => { const p = paramountPreferences(); return p.products && typeof p.products === 'object' && !Array.isArray(p.products) ? p.products as Record<string, unknown> : {}; },
   // lane b-home-chats: ask replies are mailed as the human; direct questions are looked up by id.
   send: (msg) => { const sent = hive.send(msg, 'human'); analytics.trackMessageSent('hive'); return { ok: !!sent?.id }; },
   message: (id) => hive.voiceMessages({ id, limit: 1 })[0] ?? null,
